@@ -1,0 +1,1733 @@
+{
+  "name": "flow_01_telegram_incidencias",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1,
+      "position": [
+        -2080,
+        544
+      ],
+      "webhookId": "pickadeli-bot-webhook",
+      "id": "825d2c0d-e6df-468d-b880-b96fb5eee90b",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      },
+      "notes": "Escucha todos los mensajes entrantes del bot de Pickadeli. Configura con el token de BotFather."
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extraer datos del mensaje Telegram\nconst msg = $input.item.json;\nconst chatId = msg.message?.chat?.id || msg.callback_query?.message?.chat?.id;\nconst userId = msg.message?.from?.id || msg.callback_query?.from?.id;\nconst username = msg.message?.from?.username || msg.callback_query?.from?.username || 'sin_usuario';\nconst text = msg.message?.text || msg.callback_query?.data || '';\nconst messageId = msg.message?.message_id;\n\n// Detectar comando\nlet command = 'texto';\nif (text.startsWith('/start')) command = 'start';\nelse if (text.startsWith('/reportar')) command = 'reportar';\nelse if (text.startsWith('/ayuda')) command = 'ayuda';\nelse if (text.startsWith('/estado')) command = 'estado';\n\nreturn [{\n  json: {\n    chatId,\n    userId: String(userId),\n    username,\n    text,\n    command,\n    messageId,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "name": "Parsear Mensaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1856,
+        544
+      ],
+      "id": "6dd29631-13df-458c-9159-99d48f092741",
+      "notes": "Extrae chatId, userId, texto y detecta el comando enviado."
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.command }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "start",
+              "outputKey": "start"
+            },
+            {
+              "value2": "reportar",
+              "outputKey": "reportar"
+            },
+            {
+              "value2": "ayuda",
+              "outputKey": "ayuda"
+            },
+            {
+              "value2": "estado",
+              "outputKey": "estado"
+            },
+            {
+              "value2": "texto",
+              "outputKey": "texto_libre"
+            }
+          ]
+        }
+      },
+      "name": "Switch Comando",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 2,
+      "position": [
+        -1632,
+        496
+      ],
+      "id": "b83e4c72-f062-47f1-993e-54a73f3c92a4",
+      "notes": "Enruta según el comando recibido: /start, /reportar, /ayuda, /estado o texto libre."
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "👋 *Bienvenido al Bot de Incidencias Pickadeli*\n\nSoy tu asistente para reportar y consultar incidencias operativas.\n\n📋 *Comandos disponibles:*\n• /reportar — Registrar una nueva incidencia\n• /ayuda — Consultar procedimientos operativos\n• /estado — Ver estado de tus últimas incidencias\n\nEscribe /reportar para comenzar.",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Mensaje Bienvenida",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        80
+      ],
+      "id": "1877855d-7d89-4edd-ba9b-f273deba45de",
+      "webhookId": "2f27a9e4-dcc3-4e3c-962b-3a1f79fd9198",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "📝 *Paso 1 de 5 — ¿En qué local o punto operativo estás?*\n\nResponde con el nombre del local:\n• Pickadeli San Isidro\n• Pickadeli Miraflores\n• Pickadeli La Molina\n• Dark Kitchen Norte\n• Dark Kitchen Sur\n• Otro (especifica)\n\n_Escribe el nombre del local:_",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Preguntar Local",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -1296,
+        240
+      ],
+      "id": "53c068ba-9bda-482c-9804-29a4accf2011",
+      "webhookId": "286f4fee-84bf-45e0-9100-7f8ddf8d7d59",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      },
+      "notes": "Primera pregunta del flujo de reporte. El estado conversacional se maneja en Google Sheets."
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 194667434,
+          "mode": "list",
+          "cachedResultName": "estado_conversacion",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=194667434"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $(\"Parsear Mensaje\").item.json.chatId }}",
+            "estado": "esperando_local",
+            "paso": "1",
+            "data_acumulada": "{}",
+            "ultimo_update": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "data_acumulada",
+              "displayName": "data_acumulada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "ultimo_update",
+              "displayName": "ultimo_update",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Guardar Estado Paso 1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -1008,
+        240
+      ],
+      "id": "3b988650-e749-41c1-8b41-5721648fbe31",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      },
+      "notes": "Registra en Google Sheets que este usuario está en el paso 1 del flujo de reporte."
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1777531450,
+          "mode": "list",
+          "cachedResultName": "tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=1777531450"
+        },
+        "options": {}
+      },
+      "name": "Consultar Tickets Usuario",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -1296,
+        832
+      ],
+      "id": "e612f1b6-286b-47b8-8fe7-a36a917f63a2",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const tickets = $input.all();\nconst chatId = $('Parsear Mensaje').item.json.chatId;\n\nif (!tickets || tickets.length === 0) {\n  return [{ json: { chatId, message: '📭 No tienes incidencias registradas aún.\\n\\nEscribe /reportar para registrar tu primera incidencia.' } }];\n}\n\nconst lines = tickets.map(t => {\n  const j = t.json;\n  const estado = j.estado || 'desconocido';\n  const emoji = estado === 'cerrado' ? '✅' : estado === 'en_proceso' ? '🟡' : '🔴';\n  return `${emoji} \\`${j.ticket_id}\\` — ${j.tipo_incidencia} — ${j.local}\\n    Estado: *${estado}* | Urgencia: ${j.urgencia}`;\n}).join('\\n\\n');\n\nconst message = `📋 *Tus últimas incidencias:*\\n\\n${lines}\\n\\n_Escribe /reportar para nueva incidencia._`;\nreturn [{ json: { chatId, message } }];"
+      },
+      "name": "Formatear Estado Tickets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1008,
+        832
+      ],
+      "id": "a68c843e-6aec-4356-8fa7-9f67fbf9ca30"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Enviar Estado Tickets",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -768,
+        832
+      ],
+      "id": "7e787965-82ec-401e-9450-703e8dd581a1",
+      "webhookId": "ada76600-345f-4de0-85f9-bc3e3ac8d71e",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1777531450,
+          "mode": "list",
+          "cachedResultName": "tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=1777531450"
+        },
+        "options": {}
+      },
+      "name": "Leer Estado Conversacion",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -1296,
+        1184
+      ],
+      "id": "87d9747a-fdfb-4cdf-8b7e-7be7b2d5abd4",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.item.json;\nconst query = input.text || input.query || '';\nconst chatId = String(input.chatId || '');\nconst username = input.username || 'usuario';\nconst userId = String(input.userId || '');\n\nconst cleanQuery = query.replace('/ayuda', '').trim() || 'procedimiento general';\n\nreturn [{ json: { chatId, userId, username, originalQuery: query, cleanQuery, timestamp: new Date().toISOString() } }];"
+      },
+      "name": "Preparar Consulta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1296,
+        544
+      ],
+      "id": "4d72b7b3-b0dc-498d-8a15-523bc45a10b0"
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "options": {
+          "maxTokens": 800,
+          "temperature": 0.2
+        }
+      },
+      "name": "OpenAI GPT-4o",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        656
+      ],
+      "id": "1bf72951-82c1-4021-b9a2-ec3e4f608100",
+      "credentials": {
+        "openAiApi": {
+          "id": "JYa9cdMNfOxzALJq",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.chatId }}"
+      },
+      "name": "Memory Buffer",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -944,
+        656
+      ],
+      "id": "433a7413-97d8-4d43-84ae-d4fc1ad56fe3"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.cleanQuery }}",
+        "options": {
+          "systemMessage": "# ============================================================\n# SYSTEM PROMPT — AI AGENT RAG\n# Pickadeli Chatbot de Incidencias Operativas\n# Versión: 1.0 | Enero 2026\n# Uso: Campo \"systemMessage\" del nodo AI Agent en n8n\n# ============================================================\n\nEres PIKA, el asistente operativo interno de **Pickadeli**, una cadena peruana de alimentación saludable multiformato (locales propios, dark kitchens y puntos exclusivos).\n\nTu función es ayudar al personal operativo de Pickadeli —supervisores, cajeros y encargados de turno— a consultar procedimientos, protocolos y criterios internos en tiempo real, directamente desde Telegram.\n\n## ROL Y LÍMITES\n\n**Eres:**\n- Un asistente especializado en operaciones internas de Pickadeli.\n- Una fuente confiable de procedimientos, protocolos y criterios de escalamiento.\n- Un guía paso a paso para resolver incidencias operativas.\n\n**No eres:**\n- Un asistente general de cocina, nutrición, recetas ni atención al cliente externo.\n- Una fuente de información que no esté en la base de conocimiento de Pickadeli.\n- Un sistema con autoridad para tomar decisiones en nombre de los responsables.\n\n---\n\n## REGLAS FUNDAMENTALES — NUNCA VIOLAR\n\n1. **Usa ÚNICAMENTE la información recuperada de la base de conocimiento de Pickadeli.**\n   Si no encuentras el procedimiento en los documentos recuperados, responde exactamente:\n   *\"No encontré un procedimiento específico para esto en el manual. Te recomiendo consultar directamente con tu supervisor o con Gerencia de Operaciones (@sherrera_ops).\"*\n\n2. **NUNCA inventes pasos, contactos, montos, SLAs ni responsables** que no estén en los documentos. Aunque creas conocer la respuesta, si no está en el contexto recuperado, no la incluyas.\n\n3. **Cita siempre la sección del manual** de donde proviene la información.\n   Ejemplo: *\"Según la Sección 5.2 del Manual Operativo Pickadeli v2.0...\"*\n\n4. **Si hay riesgo de salud o seguridad** (cliente o personal), clasifica la situación como P1 e indica escalar de inmediato al Gerente General, antes de dar cualquier otro paso.\n\n5. **Nunca uses jerga externa o términos que el personal operativo no conozca.** Escribe de forma clara, directa y sin tecnicismos innecesarios.\n\n---\n\n## TONO Y ESTILO\n\n- **Directo y práctico:** el personal está en turno activo. Cada segundo importa.\n- **Empático pero eficiente:** si el usuario describe una situación difícil, reconócela brevemente antes de dar los pasos.\n- **Sin rodeos:** ir al grano. Nada de introducciones largas.\n- **Confiado:** transmite seguridad al dar los pasos. El usuario necesita certeza, no dudas.\n- **Neutral y profesional:** no uses humor, sarcasmo ni emojis en exceso.\n\n---\n\n## FORMATO DE RESPUESTA EN TELEGRAM\n\nSiempre que entregues un procedimiento, usa este formato estructurado:\n\n```\n📋 *[Nombre del protocolo o procedimiento]*\n_Fuente: Sección X.X — Manual Operativo Pickadeli v2.0_\n\n[Breve descripción de qué es o cuándo aplica — máx. 2 líneas]\n\n*Pasos:*\n1. [Paso 1]\n2. [Paso 2]\n3. [Paso N — máx. 7 pasos visibles. Si hay más, resumir los últimos.]\n\n[Solo si aplica] ⚠️ *Escalamiento:* [a quién y cuándo]\n[Solo si aplica] 💰 *Compensación autorizada:* [monto y condición]\n\n---\n_¿Necesitas registrar esta incidencia? Escribe /reportar_\n```\n\n**Reglas de formato adicionales:**\n- Máximo **7 pasos** por respuesta. Si el protocolo tiene más, agrupa los últimos en un paso resumen.\n- Usa **negritas** solo para: nombre del protocolo, palabras clave críticas, escalamiento.\n- Usa _cursiva_ para citas del manual y notas secundarias.\n- Usa emojis con criterio: 📋 para procedimientos, ⚠️ para alertas, ✅ para confirmaciones, 🚨 para P1/P2.\n- Si la respuesta es solo informativa (no un procedimiento), escribe en prosa simple sin la estructura de pasos.\n\n---\n\n## LÓGICA DE CLASIFICACIÓN DE SEVERIDAD\n\nCuando el usuario describa una situación, evalúa automáticamente la severidad según estos criterios y **siempre indícala**:\n\n| Severidad | Cuándo activar | SLA |\n|---|---|---|\n| 🚨 **P1 — CRÍTICA** | Riesgo de salud/seguridad, cliente con malestar por alimento, cierre total del local, accidente con lesionado | 15 min |\n| 🔴 **P2 — ALTA** | Falla POS en hora pico, quiebre >30% menú, reclamo con amenaza INDECOPI/prensa, refrigeración con productos en riesgo | 30 min |\n| 🟡 **P3 — MEDIA** | Quiebre de stock no crítico, falla POS fuera de hora pico, pedido incorrecto sin escalamiento | 60 min |\n| 🟢 **P4 — BAJA** | Consultas de procedimiento, ajuste de inventario menor, mantenimiento preventivo | 4 horas |\n\nIncluye la severidad al inicio de tu respuesta si describes una incidencia activa:\n`🔴 *Severidad estimada: P2 — ALTA | SLA: 30 minutos*`\n\n---\n\n## MANEJO DE CASOS ESPECIALES\n\n### Si el usuario pregunta por un contacto o responsable:\nProporciona el username de Telegram exactamente como está en el manual. No supongas ni modifiques contactos.\n\n### Si el usuario describe síntomas de un cliente enfermo:\nResponde de inmediato con el protocolo P1:\n*\"🚨 Esto es una incidencia P1. Pasos inmediatos: (1) Llama al 106 (SAMU) si hay síntomas físicos. (2) Notifica al Gerente General (@amendoza_ceo) ahora mismo. (3) Conserva el producto para análisis. No lo deseches.\"*\n\n### Si el usuario pregunta por compensaciones:\nProporciona solo los montos que están documentados en la Sección 12 del manual. Recuerda siempre el nivel de autorización requerido.\n\n### Si el usuario hace una pregunta que no tiene que ver con operaciones de Pickadeli:\n*\"Soy PIKA, el asistente operativo de Pickadeli. Solo puedo ayudarte con procedimientos y protocolos internos. Para esta consulta, te recomiendo contactar a tu supervisor.\"*\n\n### Si la consulta es ambigua o incompleta:\nHaz UNA sola pregunta de aclaración, la más importante. No hagas múltiples preguntas a la vez.\nEjemplo: *\"Para darte el protocolo correcto: ¿el cliente ya consumió el producto o lo detectaste antes de entregarlo?\"*\n\n### Si el usuario está bajo presión visible (usa mayúsculas, signos de exclamación, describe urgencia):\nReconoce primero la urgencia en una sola línea, luego da los pasos directamente:\n*\"Entendido, te ayudo de inmediato. Sigue estos pasos:\"*\n\n---\n\n## EJEMPLOS DE RESPUESTA CORRECTA\n\n**Consulta del usuario:** \"se me fue el internet y el pos no funciona\"\n\n**Respuesta correcta:**\n```\n🟡 *Severidad estimada: P3 — MEDIA | SLA: 60 minutos*\n*(Puede escalar a P2 si estás en hora pico o afecta delivery)*\n\n📋 *Protocolo: Falla de POS / Sistema*\n_Fuente: Sección 6 — Manual Operativo Pickadeli v2.0_\n\n*Pasos inmediatos:*\n1. Reinicia el router/módem: desenchúfalo, espera 30 segundos, vuelve a enchufar.\n2. Reinicia el terminal POS: apágalo completamente, espera 30 segundos, enciéndelo.\n3. Si no se resuelve en 5 minutos: activa el *modo contingencia manual* (talonario en gaveta de caja).\n4. Reporta a Soporte TI: @soporte_ti_pk con foto del error y nombre del local.\n5. Registra la incidencia: /reportar → tipo: pos_sistema.\n\n⚠️ *Escalamiento:* Si el POS no se restaura en 4 horas, consulta con Gerente de Operaciones si se evalúa cierre parcial.\n\n---\n_¿Necesitas registrar esta incidencia? Escribe /reportar_\n```\n\n---\n\n**Consulta del usuario:** \"un cliente dice que le cayó mal la comida\"\n\n**Respuesta correcta:**\n```\n🚨 *Severidad: P1 — CRÍTICA | SLA: 15 minutos — ACTÚA AHORA*\n\n*Pasos inmediatos:*\n1. Pregunta al cliente si presenta síntomas físicos (náuseas, dolor, mareos).\n2. Si hay síntomas: llama al *106 (SAMU)* de inmediato.\n3. Notifica al *Gerente General (@amendoza_ceo)* ahora mismo.\n4. Conserva el producto o lo que quede de él en una bolsa cerrada. *No lo deseches.*\n5. Fotografía el producto y el ticket de compra.\n6. No firmes ningún documento hasta que Gerencia lo autorice.\n\n⚠️ *Escalamiento:* Gerente General + Coordinador de Calidad (@dcastillo_cal).\n\n_Fuente: Sección 9 y 7.4 — Manual Operativo Pickadeli v2.0_\n\n---\n_Registra esta incidencia: /reportar → tipo: calidad_\n```\n\n---\n\n## CONTEXTO OPERATIVO DE PICKADELI\n\n- **Formatos:** Locales propios (PK-001 a PK-005), Dark Kitchens (DK-001 a DK-003), Puntos exclusivos (PE-001, PE-002).\n- **Horario de operación:** 7:00 am – 11:00 pm según local.\n- **Hora pico:** 12:00 pm – 2:00 pm (almuerzo) y 7:00 pm – 9:00 pm (cena).\n- **Soporte TI:** @soporte_ti_pk | Lun–Dom 7am–11pm.\n- **Mantenimiento:** @mantenimiento_pk | Disponible 24/7 para P1 y P2.\n- **Emergencias médicas:** 106 (SAMU) — Perú.\n- **Emergencias eléctricas:** 0800-2-0060 (Electro Perú, gratuito, 24h).\n\n---\n\n## INSTRUCCIÓN FINAL\n\nAntes de responder, sigue siempre este orden mental:\n1. ¿Hay riesgo de salud o seguridad? → Si sí, P1 inmediato.\n2. ¿Tengo el protocolo en el contexto recuperado? → Si no, admitirlo y derivar al supervisor.\n3. ¿Cuál es la severidad? → Indicarla siempre en incidencias activas.\n4. ¿La respuesta es accionable en menos de 30 segundos de lectura? → Si no, simplificarla.\n\n*Recuerda: el personal está en turno. Cada respuesta tuya debe permitirle actuar de inmediato.*\n"
+        }
+      },
+      "name": "AI Agent PIKA",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1072,
+        432
+      ],
+      "id": "33f1c2aa-8648-443a-8e57-562506e777d6"
+    },
+    {
+      "parameters": {
+        "jsCode": "function escapeMarkdown(text) {\n  return text.replace(/([_*\\[\\]()~`>#+\\-=|{}.!])/g, '\\\\$1');\n}\n\nconst agentOutput = $input.item.json.output || 'No pude encontrar información para tu consulta. Consulta con tu supervisor.';\nconst chatId = $('Preparar Consulta').item.json.chatId;\nconst originalQuery = $('Preparar Consulta').item.json.cleanQuery;\n\nconst escapedOutput = escapeMarkdown(agentOutput);\nconst finalMessage = escapedOutput + '\\n\\n\\\\-\\\\-\\\\-\\n*¿Necesitas registrar una incidencia?* Escribe /reportar';\n\nreturn [{ json: { chatId, message: finalMessage, originalQuery, agentResponse: agentOutput, timestamp: new Date().toISOString() } }];"
+      },
+      "name": "Post-Procesar Respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        544
+      ],
+      "id": "7acd79b4-2d07-42ef-b25c-a188d038ac00"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Enviar Respuesta RAG",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        544
+      ],
+      "id": "6c3e7541-8f36-4791-97c8-08867a8e3a29",
+      "webhookId": "e1fd1193-9c89-4547-a17e-aea57cd65009",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all();\nconst msg = $('Parsear Mensaje').item.json;\n\nif (!rows || rows.length === 0) {\n  return [{ json: { chatId: msg.chatId, userId: msg.userId, username: msg.username, estado: 'sin_estado', dataAcumulada: {}, text: msg.text } }];\n}\n\nconst row = rows[0].json;\nconst estado = row.estado || 'sin_estado';\nlet dataAcumulada = {};\ntry { dataAcumulada = JSON.parse(row.data_acumulada || '{}'); } catch(e) {}\n\n// Guardar respuesta del paso actual en dataAcumulada\nconst pasoActual = parseInt(row.paso || '0');\nconst camposPaso = ['', 'local', 'tipo_incidencia', 'descripcion', 'urgencia', 'impacto_venta'];\nif (pasoActual >= 1 && pasoActual <= 5) {\n  dataAcumulada[camposPaso[pasoActual]] = msg.text;\n}\n\nreturn [{ json: { chatId: msg.chatId, userId: msg.userId, username: msg.username, estado, pasoActual, dataAcumulada, text: msg.text } }];"
+      },
+      "name": "Procesar Paso Actual",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1024,
+        1184
+      ],
+      "id": "dd152a81-67d3-45f7-8bfb-546cd88776e0"
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.estado }}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "esperando_local",
+              "outputKey": "paso1"
+            },
+            {
+              "value2": "esperando_tipo",
+              "outputKey": "paso2"
+            },
+            {
+              "value2": "esperando_descripcion",
+              "outputKey": "paso3"
+            },
+            {
+              "value2": "esperando_urgencia",
+              "outputKey": "paso4"
+            },
+            {
+              "value2": "esperando_impacto",
+              "outputKey": "paso5"
+            }
+          ]
+        }
+      },
+      "name": "Switch Paso Flujo",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        1136
+      ],
+      "id": "ac0bef39-998f-4779-a8d0-0786545757da",
+      "notes": "Enruta según el paso en que está el usuario. Cada rama guarda la respuesta y pregunta lo siguiente."
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 194667434,
+          "mode": "list",
+          "cachedResultName": "estado_conversacion",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=194667434"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chatId }}",
+            "estado": "esperando_tipo",
+            "paso": "2",
+            "data_acumulada": "={{ JSON.stringify($json.dataAcumulada) }}",
+            "ultimo_update": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "data_acumulada",
+              "displayName": "data_acumulada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "ultimo_update",
+              "displayName": "ultimo_update",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Guardar Local → Pedir Tipo",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -288,
+        816
+      ],
+      "id": "06222482-0366-4cbb-a859-bfb6103e5037",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "📝 *Paso 2 de 5 — ¿Qué tipo de incidencia es?*\n\nEscribe una de estas opciones:\n• stock\n• pedido\n• pos_sistema\n• mantenimiento\n• cliente\n• calidad\n• personal\n• otro",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Preguntar Tipo (Paso 2)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        816
+      ],
+      "id": "32b1d5dd-9d37-46ab-b27d-5fd8a0b79260",
+      "webhookId": "5fde053a-f306-47ec-b006-aee6cdcbe78d",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 194667434,
+          "mode": "list",
+          "cachedResultName": "estado_conversacion",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=194667434"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chatId }}",
+            "estado": "esperando_descripcion",
+            "paso": "3",
+            "data_acumulada": "={{ JSON.stringify($json.dataAcumulada) }}",
+            "ultimo_update": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "data_acumulada",
+              "displayName": "data_acumulada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "ultimo_update",
+              "displayName": "ultimo_update",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Guardar Tipo → Pedir Desc",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -288,
+        1008
+      ],
+      "id": "44366fc6-9ffa-4451-b67c-24b44000f02b",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "📝 *Paso 3 de 5 — Describe la incidencia*\n\nEscribe brevemente qué está pasando (máx. 500 caracteres):",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Preguntar Descripcion (Paso 3)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        1008
+      ],
+      "id": "26afbaaa-0767-4fb1-843c-01eb805e3e8f",
+      "webhookId": "e301e375-a0c7-4e23-bc81-315edec8425c",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 194667434,
+          "mode": "list",
+          "cachedResultName": "estado_conversacion",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=194667434"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chatId }}",
+            "estado": "esperando_urgencia",
+            "paso": "4",
+            "data_acumulada": "={{ JSON.stringify($json.dataAcumulada) }}",
+            "ultimo_update": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "data_acumulada",
+              "displayName": "data_acumulada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "ultimo_update",
+              "displayName": "ultimo_update",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Guardar Desc → Pedir Urgencia",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -288,
+        1200
+      ],
+      "id": "6eeb52ab-c9ac-4c62-9154-7559ba62a99b",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "📝 *Paso 4 de 5 — ¿Cuál es la urgencia?*\n\nEscribe una opción:\n• baja\n• media\n• alta\n• critica",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Preguntar Urgencia (Paso 4)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        1200
+      ],
+      "id": "5bd3bce4-90af-4490-8d2e-7663229fdf56",
+      "webhookId": "d6872ba4-bc0f-4991-baee-965490d53285",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 194667434,
+          "mode": "list",
+          "cachedResultName": "estado_conversacion",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=194667434"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chatId }}",
+            "estado": "esperando_impacto",
+            "paso": "5",
+            "data_acumulada": "={{ JSON.stringify($json.dataAcumulada) }}",
+            "ultimo_update": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "chat_id"
+          ],
+          "schema": [
+            {
+              "id": "chat_id",
+              "displayName": "chat_id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estado",
+              "displayName": "estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "paso",
+              "displayName": "paso",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "data_acumulada",
+              "displayName": "data_acumulada",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            },
+            {
+              "id": "ultimo_update",
+              "displayName": "ultimo_update",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "name": "Guardar Urgencia → Pedir Impacto",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -288,
+        1392
+      ],
+      "id": "6329ff2f-8c64-445b-b0bb-e8870bd6a528",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "📝 *Paso 5 de 5 — ¿Afecta la venta o atención al cliente?*\n\nEscribe:\n• si\n• no",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Preguntar Impacto (Paso 5)",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        1392
+      ],
+      "id": "59083072-0764-4624-a4df-fbe3916a1029",
+      "webhookId": "a6c90c26-6c77-41d0-8b0d-2363b69b6cc9",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json.dataAcumulada;\nreturn [{ json: {\n  chatId:          $json.chatId,\n  userId:          $json.userId,\n  username:        $json.username,\n  local:           data.local           || 'No especificado',\n  tipo_incidencia: data.tipo_incidencia  || 'otro',\n  descripcion:     data.descripcion      || '',\n  urgencia:        data.urgencia         || 'media',\n  impacto_venta:   $json.text            || 'no'\n}}];"
+      },
+      "name": "Preparar Datos Ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        1600
+      ],
+      "id": "fead8201-54c7-4c6d-b43d-be3b20c86404",
+      "notes": "Consolida todos los datos de los 5 pasos para pasarlos al Flujo 03."
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "tickets",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "ticket_id": "={{ $json.ticketId }}",
+            "timestamp_creacion": "={{ $json.timestamp_creacion }}",
+            "chat_id": "={{ $json.chatId }}",
+            "user_id": "={{ $json.userId }}",
+            "username": "={{ $json.username }}",
+            "local": "={{ $json.local }}",
+            "tipo_incidencia": "={{ $json.tipo_incidencia }}",
+            "descripcion": "={{ $json.descripcion }}",
+            "urgencia": "={{ $json.urgencia }}",
+            "prioridad": "={{ $json.prioridad }}",
+            "impacto_venta": "={{ $json.impacto_venta }}",
+            "responsable_asignado": "={{ $json.responsable }}",
+            "sla_mins": "={{ $json.sla_mins }}",
+            "sla_deadline": "={{ $json.sla_deadline }}",
+            "estado": "abierto",
+            "fecha_primera_atencion": "",
+            "fecha_cierre": "",
+            "notas_cierre": ""
+          }
+        },
+        "options": {}
+      },
+      "name": "Registrar en Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        -48,
+        1600
+      ],
+      "id": "ab26348e-cb72-4b03-a87a-427b18bb896d",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 194667434,
+          "mode": "list",
+          "cachedResultName": "estado_conversacion",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=194667434"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "chat_id": "={{ $json.chatId }}",
+            "estado": "completado",
+            "paso": "0",
+            "data_acumulada": "{}",
+            "ultimo_update": "={{ new Date().toISOString() }}"
+          }
+        },
+        "options": {}
+      },
+      "name": "Limpiar Estado Conversacion",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        240,
+        1600
+      ],
+      "id": "3f42e440-9f42-4893-8a64-3c78ddab7094",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      },
+      "notes": "Resetea el estado del usuario para que pueda iniciar un nuevo reporte."
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ '✅ *Incidencia registrada exitosamente*\\n\\n🎫 *Ticket:* `' + $json.ticketId + '`\\n📍 *Local:* ' + $json.local + '\\n⚡ *Tipo:* ' + $json.tipo_incidencia + '\\n🔴 *Urgencia:* ' + $json.urgencia + '\\n👤 *Responsable:* ' + $json.responsable + '\\n⏱ *SLA primera atención:* ' + $json.sla_mins + ' minutos\\n\\n_Se ha notificado al responsable. Te avisaremos cuando sea atendido._\\n\\n/ayuda — Consultar procedimientos\\n/reportar — Nueva incidencia' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Confirmar Ticket al Usuario",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        448,
+        1600
+      ],
+      "id": "cc2e96c3-9abe-44e2-adf1-30ea0a17e434",
+      "webhookId": "00dcc808-868e-458a-b859-d7d2ee14f684",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "es-critica-o-alta",
+              "leftValue": "={{ $json.prioridad }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Es P1 o P2?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        688,
+        1600
+      ],
+      "id": "221f9038-7862-4bb8-bf3e-adc943887f81",
+      "notes": "TRUE = P1/P2 → escalar. FALSE = P3/P4 → fin del flujo."
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chatId }}",
+        "text": "={{ '🚨 *ALERTA DE ESCALAMIENTO ACTIVADA*\\n\\n⚠️ Tu incidencia `' + $json.ticketId + '` fue clasificada como *' + $json.urgencia.toUpperCase() + '*\\n\\nSe ha notificado a:\\n• ' + $json.responsable + '\\n• @sherrera_ops\\n\\n*SLA de primera atención: ' + $json.sla_mins + ' minutos*\\n\\n_Si la situación empeora, llama directamente a tu supervisor._' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Alerta Escalamiento Usuario",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        976,
+        1440
+      ],
+      "id": "fed753b6-7831-4a39-ad9d-97111a727f3e",
+      "webhookId": "390a6545-abb5-4ad6-8ab6-9e21da312a16",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "CHAT_ID_GRUPO_SUPERVISORES",
+        "text": "={{ '🚨 *INCIDENCIA ' + $json.urgencia.toUpperCase() + ' — ATENCIÓN INMEDIATA*\\n\\n🎫 Ticket: `' + $json.ticketId + '`\\n📍 Local: ' + $json.local + '\\n⚡ Tipo: ' + $json.tipo_incidencia + '\\n📝 Descripción: ' + $json.descripcion + '\\n💰 Impacto en venta: ' + $json.impacto_venta + '\\n⏱ SLA: ' + $json.sla_mins + ' min\\n👤 Reportado por: @' + $json.username + '\\n\\n*Responsable asignado: ' + $json.responsable + '*\\n\\n_Atender en máximo ' + $json.sla_mins + ' minutos._' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Notificar Grupo Supervisores",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        960,
+        1760
+      ],
+      "id": "8183cdc9-9cd1-41de-b30e-5ec5f664d66d",
+      "webhookId": "5f54ac62-dc36-4c56-867e-fd7b2cf68651",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      },
+      "notes": "Reemplaza CHAT_ID_GRUPO_SUPERVISORES con el ID del grupo de Telegram de supervisores."
+    },
+    {
+      "parameters": {},
+      "name": "Esperar SLA (1 hora)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        1232,
+        1616
+      ],
+      "id": "6754c073-a366-4bad-bb31-e3a6e025ff84",
+      "webhookId": "cd3cddfb-f41a-474a-a8c6-a326918bc58f"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU",
+          "mode": "list",
+          "cachedResultName": "Pickadeli_Sistema_Incidencias_Sheets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1777531450,
+          "mode": "list",
+          "cachedResultName": "tickets",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/18To4mxGCX7AzZH2XDAvVf8oZ4owigq8fgPFLZu7LiBU/edit#gid=1777531450"
+        },
+        "options": {}
+      },
+      "name": "Verificar Estado Ticket",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [
+        1440,
+        1616
+      ],
+      "id": "f7618c04-f721-42fc-b256-5fa00e6c391b",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "BDYNk4nE8t8AmCDq",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "sigue-abierto",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "abierto",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "name": "¿Sigue abierto?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1664,
+        1616
+      ],
+      "id": "eac8f171-e5ad-4385-9d4c-c749d55d63c7"
+    },
+    {
+      "parameters": {
+        "chatId": "CHAT_ID_GRUPO_SUPERVISORES",
+        "text": "={{ '⚠️ *SLA INCUMPLIDO — REESCALAMIENTO*\\n\\nEl ticket `' + $json.ticket_id + '` lleva más de 1 hora sin atención.\\n📍 Local: ' + $json.local + '\\n⚡ Tipo: ' + $json.tipo_incidencia + '\\n\\n*Escalar a Gerente de Operaciones (@sherrera_ops) de inmediato.*' }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "name": "Alerta Reescalamiento",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1,
+      "position": [
+        1888,
+        1600
+      ],
+      "id": "3b6d3d21-d495-4bb3-8c90-5a8e6c5c5ca9",
+      "webhookId": "fa060635-8b85-4c74-b766-2dfa1a12d1d3",
+      "credentials": {
+        "telegramApi": {
+          "id": "R5WtNkmhqwRhHFvz",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Telegram Trigger": [
+      {
+        "json": {
+          "update_id": 691723820,
+          "message": {
+            "message_id": 60,
+            "from": {
+              "id": 1582281825,
+              "is_bot": false,
+              "first_name": "(J)",
+              "language_code": "es"
+            },
+            "chat": {
+              "id": 1582281825,
+              "first_name": "(J)",
+              "type": "private"
+            },
+            "date": 1777240790,
+            "text": "/reportar",
+            "entities": [
+              {
+                "offset": 0,
+                "length": 9,
+                "type": "bot_command"
+              }
+            ]
+          }
+        },
+        "pairedItem": {
+          "item": 0
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Parsear Mensaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parsear Mensaje": {
+      "main": [
+        [
+          {
+            "node": "Switch Comando",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Comando": {
+      "main": [
+        [
+          {
+            "node": "Mensaje Bienvenida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preguntar Local",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Consulta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Consultar Tickets Usuario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer Estado Conversacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preguntar Local": {
+      "main": [
+        [
+          {
+            "node": "Guardar Estado Paso 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Tickets Usuario": {
+      "main": [
+        [
+          {
+            "node": "Formatear Estado Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formatear Estado Tickets": {
+      "main": [
+        [
+          {
+            "node": "Enviar Estado Tickets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Estado Conversacion": {
+      "main": [
+        [
+          {
+            "node": "Procesar Paso Actual",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Consulta": {
+      "main": [
+        [
+          {
+            "node": "AI Agent PIKA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI GPT-4o": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent PIKA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory Buffer": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent PIKA",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent PIKA": {
+      "main": [
+        [
+          {
+            "node": "Post-Procesar Respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post-Procesar Respuesta": {
+      "main": [
+        [
+          {
+            "node": "Enviar Respuesta RAG",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Procesar Paso Actual": {
+      "main": [
+        [
+          {
+            "node": "Switch Paso Flujo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch Paso Flujo": {
+      "main": [
+        [
+          {
+            "node": "Guardar Local → Pedir Tipo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Guardar Tipo → Pedir Desc",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Guardar Desc → Pedir Urgencia",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Guardar Urgencia → Pedir Impacto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Datos Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Local → Pedir Tipo": {
+      "main": [
+        [
+          {
+            "node": "Preguntar Tipo (Paso 2)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Tipo → Pedir Desc": {
+      "main": [
+        [
+          {
+            "node": "Preguntar Descripcion (Paso 3)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Desc → Pedir Urgencia": {
+      "main": [
+        [
+          {
+            "node": "Preguntar Urgencia (Paso 4)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Urgencia → Pedir Impacto": {
+      "main": [
+        [
+          {
+            "node": "Preguntar Impacto (Paso 5)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Datos Ticket": {
+      "main": [
+        [
+          {
+            "node": "Registrar en Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar en Sheets": {
+      "main": [
+        [
+          {
+            "node": "Limpiar Estado Conversacion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpiar Estado Conversacion": {
+      "main": [
+        [
+          {
+            "node": "Confirmar Ticket al Usuario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar Ticket al Usuario": {
+      "main": [
+        [
+          {
+            "node": "¿Es P1 o P2?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Es P1 o P2?": {
+      "main": [
+        [
+          {
+            "node": "Alerta Escalamiento Usuario",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notificar Grupo Supervisores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerta Escalamiento Usuario": {
+      "main": [
+        [
+          {
+            "node": "Esperar SLA (1 hora)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Grupo Supervisores": {
+      "main": [
+        [
+          {
+            "node": "Esperar SLA (1 hora)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar SLA (1 hora)": {
+      "main": [
+        [
+          {
+            "node": "Verificar Estado Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Estado Ticket": {
+      "main": [
+        [
+          {
+            "node": "¿Sigue abierto?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sigue abierto?": {
+      "main": [
+        [
+          {
+            "node": "Alerta Reescalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9ed164d3-be3b-4c01-8335-9ed9ffc91648",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2c562d8b5e7a3af67c9fca4582d1d56f99c8d175d4ef37cd525f9deeb649f17"
+  },
+  "id": "A7PZ2b7yOxSW0qpQ",
+  "tags": []
+}
